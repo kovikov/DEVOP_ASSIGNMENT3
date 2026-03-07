@@ -64,10 +64,16 @@ jobs:
           key: ${{ secrets.EC2_SSH_KEY }}
           script: |
             set -e
-            docker pull ${{ secrets.DOCKERHUB_USERNAME }}/lamp-demo:latest
-            docker stop lamp-app || true
-            docker rm lamp-app || true
-            docker run -d \
+            if ! command -v docker >/dev/null 2>&1; then
+              sudo apt-get update
+              sudo apt-get install -y docker.io curl
+              sudo systemctl enable --now docker
+            fi
+
+            sudo docker pull ${{ secrets.DOCKERHUB_USERNAME }}/lamp-demo:latest
+            sudo docker stop lamp-app || true
+            sudo docker rm lamp-app || true
+            sudo docker run -d \
               --name lamp-app \
               --restart unless-stopped \
               -p 5000:5000 \
