@@ -64,16 +64,27 @@ jobs:
           key: ${{ secrets.EC2_SSH_KEY }}
           script: |
             set -e
-            if ! command -v docker >/dev/null 2>&1; then
-              sudo apt-get update
-              sudo apt-get install -y docker.io curl
-              sudo systemctl enable --now docker
+
+            # Always run privileged operations through this wrapper to avoid
+            # docker socket permission issues in non-interactive SSH sessions.
+            SUDO="sudo"
+            if sudo -n true 2>/dev/null; then
+              SUDO="sudo -n"
             fi
 
-            sudo docker pull ${{ secrets.DOCKERHUB_USERNAME }}/lamp-demo:latest
-            sudo docker stop lamp-app || true
-            sudo docker rm lamp-app || true
-            sudo docker run -d \
+            if ! command -v docker >/dev/null 2>&1; then
+              $SUDO apt-get update
+              $SUDO apt-get install -y docker.io curl
+            fi
+
+            $SUDO systemctl enable docker || true
+            $SUDO systemctl start docker
+            $SUDO systemctl is-active --quiet docker
+
+            $SUDO docker pull ${{ secrets.DOCKERHUB_USERNAME }}/lamp-demo:latest
+            $SUDO docker stop lamp-app || true
+            $SUDO docker rm lamp-app || true
+            $SUDO docker run -d \
               --name lamp-app \
               --restart unless-stopped \
               -p 5000:5000 \
